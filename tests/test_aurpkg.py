@@ -245,7 +245,15 @@ class DebControlResolutionTests(unittest.TestCase):
 
 
 class ShareDirsSpecTests(unittest.TestCase):
-    def write_share_package(self, root: Path, share_entries: list[str]) -> None:
+    share_template_extras = {
+        "binary-archive": ('binary_source_path = "demo"', ""),
+        "deb-repack": ('binary_source_path = "/opt/demo/demo"', ""),
+        "appimage-desktop": ("", ""),
+        "source-meson": ("", "source_rename = '''${pkgname}-${pkgver}.tar.gz'''"),
+    }
+
+    def write_share_package(self, root: Path, share_entries: list[str], template: str = "binary-archive") -> None:
+        package_extra, build_extra = self.share_template_extras[template]
         package_dir = root / "packages" / "demo-bin"
         (package_dir / "files").mkdir(parents=True)
         (package_dir / "files" / "LICENSE").write_text("license\n", encoding="utf-8")
@@ -253,7 +261,7 @@ class ShareDirsSpecTests(unittest.TestCase):
         (package_dir / "package.toml").write_text(
             f'''spec_version = 1
 name = "demo-bin"
-template = "binary-archive"
+template = "{template}"
 
 [metadata]
 desc = "Demo binary package"
@@ -280,8 +288,11 @@ rename = \'\'\'${{pkgname}}-${{pkgver}}-x86_64.tar.gz\'\'\'
 
 [package]
 binary_name = "demo"
-binary_source_path = "demo"
 install_bin_path = "/usr/bin/demo"
+{package_extra}
+
+[build]
+{build_extra}
 
 [files]
 local = ["files/LICENSE"]
@@ -292,8 +303,8 @@ share = [
             encoding="utf-8",
         )
 
-    def load_share_package(self, root: Path, share_entries: list[str]):
-        self.write_share_package(root, share_entries)
+    def load_share_package(self, root: Path, share_entries: list[str], template: str = "binary-archive"):
+        self.write_share_package(root, share_entries, template)
         with patch.object(aurpkg, "REPO_ROOT", root), patch.object(aurpkg, "PACKAGE_ROOT", root / "packages"):
             return aurpkg.load_package("demo-bin")
 
@@ -329,6 +340,20 @@ share = [
         self.assertIn("_share_dirs=(dist:/usr/share/demo/dist )", pkgbuild)
         self.assertIn('install -dm755 "${pkgdir}${share_dest}"', pkgbuild)
         self.assertIn('cp -a "${share_source_dir}/." "${pkgdir}${share_dest}/"', pkgbuild)
+
+    def test_non_binary_archive_templates_install_share_dirs(self):
+        for template in ("deb-repack", "appimage-desktop", "source-meson"):
+            with self.subTest(template=template), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                package = self.load_share_package(root, ["dist:/usr/share/demo/dist"], template)
+                workspace = root / "workspace"
+                workspace.mkdir()
+                aurpkg.render_pkgbuild(package, workspace, aurpkg.WorkspaceState(), "1.0.0", 1)
+                pkgbuild = (workspace / "PKGBUILD").read_text(encoding="utf-8")
+                self.assertIn("_share_dirs=(dist:/usr/share/demo/dist )", pkgbuild)
+                self.assertIn('for share_spec in "${_share_dirs[@]}"; do', pkgbuild)
+                self.assertIn('install -dm755 "${pkgdir}${share_dest}"', pkgbuild)
+                self.assertIn('cp -a "${share_source_dir}/." "${pkgdir}${share_dest}/"', pkgbuild)
 
 
 if __name__ == "__main__":

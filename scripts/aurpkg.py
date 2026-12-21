@@ -2417,6 +2417,18 @@ def render_pkgbuild_metadata(pkg: PackageSpec, state: WorkspaceState, target_pkg
     return "\n".join(lines)
 
 
+def render_share_dirs_install_snippet() -> str:
+    return """    local share_spec share_src share_dest share_source_dir
+    for share_spec in "${_share_dirs[@]}"; do
+        share_src="${share_spec%%:*}"
+        share_dest="${share_spec#*:}"
+        share_source_dir="${srcdir}/${share_src}"
+        [ -d "${share_source_dir}" ] || { printf 'Expected directory for share entry: %s\\n' "${share_src}" >&2; return 1; }
+        install -dm755 "${pkgdir}${share_dest}"
+        cp -a "${share_source_dir}/." "${pkgdir}${share_dest}/"
+    done"""
+
+
 def render_binary_archive_pkgbuild(pkg: PackageSpec, workspace: Path, state: WorkspaceState, target_pkgver: str, target_pkgrel: int) -> None:
     register_workspace_sync_file(state, "PKGBUILD")
     binary_source_path = expand_template(pkg.binary_source_path or pkg.binary_name, pkg=pkg, pkgver=target_pkgver)
@@ -2500,15 +2512,7 @@ package() {{
         _install_optional_source_files "$license_file" "/usr/share/licenses/${{pkgname}}" 644
     done
 
-    local share_spec share_src share_dest share_source_dir
-    for share_spec in "${{_share_dirs[@]}}"; do
-        share_src="${{share_spec%%:*}}"
-        share_dest="${{share_spec#*:}}"
-        share_source_dir="${{srcdir}}/${{share_src}}"
-        [ -d "${{share_source_dir}}" ] || {{ printf 'Expected directory for share entry: %s\n' "${{share_src}}" >&2; return 1; }}
-        install -dm755 "${{pkgdir}}${{share_dest}}"
-        cp -a "${{share_source_dir}}/." "${{pkgdir}}${{share_dest}}/"
-    done
+{render_share_dirs_install_snippet()}
 
     if [ -n "${{_service_file}}" ] && [ -f "${{srcdir}}/${{_service_file}}" ]; then
         install -Dm644 "${{srcdir}}/${{_service_file}}" "${{pkgdir}}${{_service_install_path}}"
@@ -2536,6 +2540,7 @@ _service_file={q(state.service_file_name)}
 _service_install_path={q(service_path)}
 {render_array_assignment("_doc_files", pkg.doc_files)}
 {render_array_assignment("_license_files", pkg.license_files)}
+{render_array_assignment("_share_dirs", pkg.share_dirs)}
 {render_persisted_state_assignments(pkg)}
 
 prepare() {{
@@ -2589,6 +2594,8 @@ package() {{
         install -Dm644 "${{srcdir}}/${{license_file}}" "${{pkgdir}}/usr/share/licenses/${{pkgname}}/$(basename "${{license_file}}")"
     done
 
+{render_share_dirs_install_snippet()}
+
     if [ -n "${{_service_file}}" ] && [ -f "${{srcdir}}/${{_service_file}}" ]; then
         install -Dm644 "${{srcdir}}/${{_service_file}}" "${{pkgdir}}${{_service_install_path}}"
     fi
@@ -2617,6 +2624,7 @@ _service_install_path={q(service_path)}
 {render_array_assignment("_desktop_candidates", pkg.desktop_candidates)}
 {render_array_assignment("_icon_candidates", pkg.icon_candidates)}
 {render_array_assignment("_license_files", pkg.license_files)}
+{render_array_assignment("_share_dirs", pkg.share_dirs)}
 {render_persisted_state_assignments(pkg)}
 
 prepare() {{
@@ -2677,6 +2685,8 @@ package() {{
         fi
     done
 
+{render_share_dirs_install_snippet()}
+
     if [ -n "${{_service_file}}" ] && [ -f "${{srcdir}}/${{_service_file}}" ]; then
         install -Dm644 "${{srcdir}}/${{_service_file}}" "${{pkgdir}}${{_service_install_path}}"
     fi
@@ -2700,6 +2710,7 @@ _run_check={q(pkg.run_check)}
 {render_array_assignment("_check_args", pkg.check_args)}
 {render_array_assignment("_doc_files", pkg.doc_files)}
 {render_array_assignment("_license_files", pkg.license_files)}
+{render_array_assignment("_share_dirs", pkg.share_dirs)}
 {render_persisted_state_assignments(pkg)}
 
 prepare() {{
@@ -2755,6 +2766,8 @@ package() {{
 
         install -Dm644 "${{license_source}}" "${{pkgdir}}/usr/share/licenses/${{pkgname}}/$(basename "${{license_file}}")"
     done
+
+{render_share_dirs_install_snippet()}
 }}
 """
     (workspace / "PKGBUILD").write_text(content, encoding="utf-8")
