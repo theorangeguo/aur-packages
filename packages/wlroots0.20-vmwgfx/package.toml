@@ -55,7 +55,11 @@ rename = '''${pkgname}'''
 source_rename = '''${pkgname}'''
 source_dir = '''${pkgname}'''
 build_dir = "build"
-meson_options = []
+# wlroots 0.20.x defaults to werror=true. 0.20.3 does not handle
+# LIBINPUT_SWITCH_CAMERA_LENS_COVER (added by libinput 1.33), so
+# backend/libinput/switch.c fails with -Werror=switch. Upstream fixed this on
+# master only; drop this option once a 0.20.x release carries the fix.
+meson_options = ["-Dwerror=false"]
 run_check = false
 check_args = []
 
