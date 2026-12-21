@@ -7,6 +7,7 @@ This repository contains my maintained Arch User Repository (AUR) packages. The 
 | Package | Description | Status |
 |---------|-------------|--------|
 | [antigravity-tools-bin](https://aur.archlinux.org/packages/antigravity-tools-bin) | Professional Antigravity Account Manager & Switcher | ![Build Status](https://github.com/theorangeguo/aur-packages/actions/workflows/aur-publish.yml/badge.svg) |
+| [antigravity-server-bin](https://aur.archlinux.org/packages/antigravity-server-bin) | Headless server and browser dashboard for Antigravity Account Manager | ![Build Status](https://github.com/theorangeguo/aur-packages/actions/workflows/aur-publish.yml/badge.svg) |
 | [boxd-cli-bin](https://aur.archlinux.org/packages/boxd-cli-bin) | External CLI for managing boxd cloud VMs | ![Build Status](https://github.com/theorangeguo/aur-packages/actions/workflows/aur-publish.yml/badge.svg) |
 | [cli-proxy-api-bin](https://aur.archlinux.org/packages/cli-proxy-api-bin) | Proxy server providing OpenAI/Gemini/Claude compatible API interfaces | ![Build Status](https://github.com/theorangeguo/aur-packages/actions/workflows/aur-publish.yml/badge.svg) |
 | [codearts-agent-bin](https://aur.archlinux.org/packages/codearts-agent-bin) | AI-powered coding assistant and IDE by Huawei Cloud | ![Build Status](https://github.com/theorangeguo/aur-packages/actions/workflows/aur-publish.yml/badge.svg) |
