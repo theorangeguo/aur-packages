@@ -124,7 +124,7 @@ TABLE_KEYS = {
         "desktop_exec_rewrite",
         "desktop_name_rewrite",
     },
-    "files": {"local", "patches", "docs", "licenses"},
+    "files": {"local", "patches", "docs", "licenses", "share"},
     "install": {"mode", "hints", "file"},
     "service": {"mode", "scope", "name", "file", "exec", "restart", "restart_sec"},
     "state": {"persist"},
@@ -976,6 +976,7 @@ class PackageSpec:
     patch_files: list[str]
     doc_files: list[str]
     license_files: list[str]
+    share_dirs: list[str]
     install_mode: str
     install_hints: list[str]
     install_file: str
@@ -1235,6 +1236,7 @@ def load_package(package_input: str) -> PackageSpec:
         patch_files=list_value(files, "patches"),
         doc_files=list_value(files, "docs"),
         license_files=list_value(files, "licenses"),
+        share_dirs=list_value(files, "share"),
         install_mode=str_value(install, "mode", "none") or "none",
         install_hints=list_value(install, "hints"),
         install_file=str_value(install, "file"),
@@ -1374,6 +1376,14 @@ def validate_normalized_package(pkg: PackageSpec) -> None:
     ):
         for value in values:
             validate_relative_source_pattern(role, value, config_path)
+    for value in pkg.share_dirs:
+        if value.count(":") != 1:
+            raise CliError(f"SHARE_DIRS entry must be source:destination in {config_path}: {value}")
+        share_source, share_destination = value.split(":", 1)
+        if not share_source or not share_destination:
+            raise CliError(f"SHARE_DIRS entry requires both source and destination in {config_path}: {value}")
+        validate_relative_source_pattern("SHARE_DIRS entry source", share_source, config_path)
+        validate_absolute_install_path("SHARE_DIRS entry destination", share_destination, config_path)
     package_asset_lists: list[tuple[str, list[str]]] = [
         ("LOCAL_FILES entry", pkg.local_files),
         ("PATCH_FILES entry", pkg.patch_files),
@@ -1466,6 +1476,7 @@ def emit_shell_for_package(pkg: PackageSpec, raw_defaults: bool = False) -> str:
     add_array("LOCAL_FILES", pkg.local_files)
     add_array("DOC_FILES", pkg.doc_files)
     add_array("LICENSE_FILES", pkg.license_files)
+    add_array("SHARE_DIRS", pkg.share_dirs)
     add_scalar("INSTALL_MODE", pkg.install_mode)
     add_array("INSTALL_HINTS", pkg.install_hints)
     add_scalar("INSTALL_FILE", pkg.install_file)
@@ -2423,6 +2434,7 @@ _service_file={q(state.service_file_name)}
 _service_install_path={q(service_path)}
 {render_array_assignment("_doc_files", pkg.doc_files)}
 {render_array_assignment("_license_files", pkg.license_files)}
+{render_array_assignment("_share_dirs", pkg.share_dirs)}
 {render_persisted_state_assignments(pkg)}
 
 package() {{
@@ -2486,6 +2498,16 @@ package() {{
     local license_file
     for license_file in "${{_license_files[@]}}"; do
         _install_optional_source_files "$license_file" "/usr/share/licenses/${{pkgname}}" 644
+    done
+
+    local share_spec share_src share_dest share_source_dir
+    for share_spec in "${{_share_dirs[@]}}"; do
+        share_src="${{share_spec%%:*}}"
+        share_dest="${{share_spec#*:}}"
+        share_source_dir="${{srcdir}}/${{share_src}}"
+        [ -d "${{share_source_dir}}" ] || {{ printf 'Expected directory for share entry: %s\n' "${{share_src}}" >&2; return 1; }}
+        install -dm755 "${{pkgdir}}${{share_dest}}"
+        cp -a "${{share_source_dir}}/." "${{pkgdir}}${{share_dest}}/"
     done
 
     if [ -n "${{_service_file}}" ] && [ -f "${{srcdir}}/${{_service_file}}" ]; then

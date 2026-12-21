@@ -1,0 +1,60 @@
+spec_version = 1
+name = "antigravity-server-bin"
+template = "binary-archive"
+
+[metadata]
+desc = "Headless server and browser dashboard for Antigravity Account Manager"
+url = "https://github.com/lbjlaq/Antigravity-Manager"
+licenses = ["custom:CC-BY-NC-SA-4.0"]
+arches = ["x86_64"]
+depends = ["glibc", "gcc-libs", "glib2", "gtk3", "gdk-pixbuf2", "webkit2gtk-4.1", "libsoup3"]
+makedepends = []
+options = ["!strip"]
+provides = ["antigravity-server"]
+conflicts = ["antigravity-server"]
+
+[version]
+from = "origin"
+origin = "release"
+
+[origins.release]
+type = "github-release"
+repo = "lbjlaq/Antigravity-Manager"
+tag_prefix = "v"
+
+[inputs.sources.binary-x86_64]
+from = "github-release-asset"
+origin = "release"
+arch = "x86_64"
+selector = '''^antigravity-server-linux-x86_64\.tar\.gz$'''
+rename = '''${pkgname}-${pkgver}-x86_64.tar.gz'''
+
+[package]
+binary_name = "antigravity-server"
+binary_source_path = "antigravity-server"
+install_bin_path = "/usr/bin/antigravity-server"
+
+[files]
+local = ["files/LICENSE"]
+licenses = ["LICENSE"]
+share = ["dist:/usr/share/antigravity/dist"]
+
+[install]
+mode = "generated"
+hints = [
+  ":: Enable and start the user service:",
+  "   systemctl --user enable --now antigravity-server.service",
+  ":: Web UI: http://127.0.0.1:8045 (API key is configured via upstream config/env)",
+  ":: The unit sets ABV_BIND_LOCAL_ONLY=1; override with: systemctl --user edit antigravity-server.service",
+  ":: To keep the service running without an active login session: loginctl enable-linger $USER",
+]
+
+[service]
+mode = "static"
+scope = "user"
+name = "antigravity-server.service"
+file = "files/antigravity-server.service"
+
+[tests]
+paths = ["/usr/share/antigravity/dist/index.html"]
+executables = ["/usr/bin/antigravity-server"]

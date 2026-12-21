@@ -221,7 +221,7 @@ Current PackageSpec v1 rules:
 - The loader normalizes TOML tables into the same internal shell model consumed by resolvers, templates, validation, and publishing.
 - Package specs are declarative TOML only; executable logic belongs in explicit package-local hooks or framework components.
 - Package specs must not cross-reference shell variables. Template placeholders are expanded by the framework from a small allowlist, for example `'''${pkgname}'''`, `'''${pkgver}'''`, `'''${carch}'''`, `'''${origin_version}'''`, `'''${artifact_rev}'''`, and `'''${artifact_version}'''`.
-- Local package assets are declared by role through fields such as `[files] patches`, `[files] docs`, `[files] licenses`, `[install] file`, `[service] file`, wrapper fields, and `[tests]` fields.
+- Local package assets are declared by role through fields such as `[files] patches`, `[files] docs`, `[files] licenses`, `[files] share`, `[install] file`, `[service] file`, wrapper fields, and `[tests]` fields. `[files] share` entries use `"<archive-relative directory>:<absolute install directory>"`, for example `"dist:/usr/share/pkg/dist"`, to install a whole source directory tree into `$pkgdir`.
 
 The TOML frontend remains only a frontend. Do not let it become a package-authored language with imports, inheritance, conditionals, or execution.
 
